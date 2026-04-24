@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto-Installer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #0f0f18;
+    --bg3: #14141f;
+    --border: #1e1e2e;
+    --border2: #2a2a3e;
+    --accent: #7c3aed;
+    --accent2: #a855f7;
+    --accent3: #c084fc;
+    --green: #22d3a4;
+    --green2: #10b981;
+    --red: #f43f5e;
+    --yellow: #fbbf24;
+    --blue: #38bdf8;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --glow: 0 0 20px rgba(124,58,237,0.3);
+    --glow-green: 0 0 20px rgba(34,211,164,0.25);
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 800px; height: 600px;
+    background: radial-gradient(ellipse, rgba(124,58,237,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* ─── Header ─── */
+  header {
+    padding: 32px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow);
+  }
+
+  .logo-text {
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--text), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo-sub {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text3);
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg2);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text3);
+    transition: all 0.3s;
+  }
+
+  .status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.waiting { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); animation: pulse 2s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ─── Main layout ─── */
+  .main {
+    padding: 40px 0;
+  }
+
+  /* ─── Input panel ─── */
+  .input-panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 28px;
+    transition: border-color 0.3s;
+  }
+
+  .input-panel:focus-within {
+    border-color: var(--border2);
+  }
+
+  .panel-label {
+    font-size: 10px;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label::before {
+    content: '';
+    display: block;
+    width: 20px; height: 1px;
+    background: var(--accent);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .url-input-wrap {
+    flex: 1;
+    position: relative;
+  }
+
+  .platform-badge {
+    position: absolute;
+    left: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--accent3);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    background: var(--bg3);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+  }
+
+  .platform-badge.show { opacity: 1; }
+
+  .url-input {
+    width: 100%;
+    height: 52px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 0 16px;
+    padding-left: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  .url-input::placeholder { color: var(--text3); }
+
+  .url-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.1);
+  }
+
+  .os-selector {
+    display: flex;
+    gap: 6px;
+  }
+
+  .os-btn {
+    width: 52px; height: 52px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    color: var(--text2);
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    transition: all 0.15s;
+    font-family: var(--mono);
+  }
+
+  .os-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  .os-btn.active {
+    border-color: var(--accent);
+    background: rgba(124,58,237,0.1);
+    color: var(--accent3);
+    box-shadow: 0 0 10px rgba(124,58,237,0.1);
+  }
+
+  .os-btn .os-icon { font-size: 18px; }
+
+  .analyze-btn {
+    height: 52px;
+    padding: 0 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .analyze-btn:hover::before { opacity: 1; }
+  .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,58,237,0.4); }
+  .analyze-btn:active { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ─── Repo Info Card ─── */
+  .repo-card {
+    display: none;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .repo-card.visible { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .repo-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .repo-name {
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .repo-desc {
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .repo-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    background: var(--bg3);
+  }
+
+  .tag.lang { border-color: var(--accent); color: var(--accent3); }
+  .tag.platform { border-color: var(--blue); color: var(--blue); }
+  .tag.stars { border-color: var(--yellow); color: var(--yellow); }
+  .tag.framework { border-color: var(--green2); color: var(--green); }
+
+  /* ─── Steps Panel ─── */
+  .steps-panel {
+    display: none;
+    margin-bottom: 28px;
+    animation: fadeUp 0.3s ease 0.1s both;
+  }
+
+  .steps-panel.visible { display: block; }
+
+  .steps-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .steps-title {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .steps-count {
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+  }
+
+  .step-item.running {
+    border-color: var(--accent);
+    background: rgba(124,58,237,0.05);
+    box-shadow: 0 0 15px rgba(124,58,237,0.1);
+  }
+
+  .step-item.done {
+    border-color: rgba(34,211,164,0.3);
+    background: rgba(34,211,164,0.03);
+  }
+
+  .step-item.error {
+    border-color: rgba(244,63,94,0.3);
+    background: rgba(244,63,94,0.03);
+  }
+
+  .step-item.skipped {
+    opacity: 0.5;
+  }
+
+  .step-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    transition: all 0.3s;
+  }
+
+  .step-item.running .step-icon {
+    background: rgba(124,58,237,0.15);
+    border-color: var(--accent);
+    animation: spin-glow 2s linear infinite;
+  }
+
+  @keyframes spin-glow {
+    0% { box-shadow: 0 0 5px rgba(124,58,237,0.3); }
+    50% { box-shadow: 0 0 15px rgba(124,58,237,0.6); }
+    100% { box-shadow: 0 0 5px rgba(124,58,237,0.3); }
+  }
+
+  .step-item.done .step-icon { background: rgba(34,211,164,0.1); border-color: var(--green2); }
+  .step-item.error .step-icon { background: rgba(244,63,94,0.1); border-color: var(--red); }
+
+  .step-info { flex: 1; }
+
+  .step-name {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .step-status-text {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 2px;
+  }
+
+  .step-item.running .step-status-text { color: var(--accent3); }
+  .step-item.done .step-status-text { color: var(--green); }
+  .step-item.error .step-status-text { color: var(--red); }
+
+  .step-type-badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* ─── Terminal ─── */
+  .terminal-panel {
+    display: none;
+    animation: fadeUp 0.3s ease 0.15s both;
+  }
+
+  .terminal-panel.visible { display: block; }
+
+  .terminal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    padding: 10px 16px;
+  }
+
+  .terminal-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .terminal-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .terminal-dots span:nth-child(1) { background: #ff5f57; }
+  .terminal-dots span:nth-child(2) { background: #ffbd2e; }
+  .terminal-dots span:nth-child(3) { background: #28c840; }
+
+  .terminal-title {
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .terminal-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .term-btn {
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    font-family: var(--mono);
+    transition: all 0.15s;
+  }
+
+  .term-btn:hover { color: var(--text); border-color: var(--text3); }
+
+  .terminal-body {
+    background: #050508;
+    border: 1px solid var(--border);
+    border-radius: 0 0 12px 12px;
+    padding: 16px;
+    height: 340px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 1.7;
+    font-family: var(--mono);
+  }
+
+  .terminal-body::-webkit-scrollbar { width: 4px; }
+  .terminal-body::-webkit-scrollbar-track { background: transparent; }
+  .terminal-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .term-line { display: block; }
+  .term-line.cmd { color: #7c3aed; }
+  .term-line.info { color: var(--text2); }
+  .term-line.step { color: var(--accent3); font-weight: 500; }
+  .term-line.success { color: var(--green); }
+  .term-line.error { color: var(--red); }
+  .term-line.warn { color: var(--yellow); }
+  .term-line.output { color: #8b9dc3; }
+
+  .term-cursor {
+    display: inline-block;
+    width: 8px; height: 14px;
+    background: var(--accent3);
+    vertical-align: middle;
+    animation: blink 1.2s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* ─── Agent Setup Panel ─── */
+  .agent-panel {
+    display: none;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .agent-panel.visible { display: block; }
+
+  .agent-instructions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .instruction-step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .instr-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .instr-content {
+    flex: 1;
+  }
+
+  .instr-title {
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .code-block {
+    background: #050508;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--green);
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .code-block:hover { border-color: var(--accent); }
+
+  .copy-hint {
+    position: absolute;
+    right: 10px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: var(--text3);
+  }
+
+  .session-display {
+    background: #050508;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--accent3);
+    letter-spacing: 1px;
+  }
+
+  /* ─── Action buttons ─── */
+  .action-bar {
+    display: none;
+    gap: 12px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .action-bar.visible { display: flex; }
+
+  .btn-install {
+    flex: 1;
+    height: 52px;
+    background: linear-gradient(135deg, var(--green2), var(--green));
+    border: none;
+    border-radius: 10px;
+    color: #050508;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .btn-install:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(34,211,164,0.3); }
+  .btn-install:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-reset {
+    height: 52px;
+    padding: 0 20px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-reset:hover { border-color: var(--text2); color: var(--text); }
+
+  /* ─── Confirm modal ─── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.visible { display: flex; animation: fadeIn 0.2s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 500px;
+    width: 90%;
+    animation: scaleIn 0.2s ease;
+  }
+
+  @keyframes scaleIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal-title {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .modal-desc { font-size: 12px; color: var(--text2); margin-bottom: 16px; line-height: 1.6; }
+
+  .modal-command {
+    background: #050508;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--accent3);
+    margin-bottom: 20px;
+    word-break: break-all;
+  }
+
+  .modal-btns {
+    display: flex;
+    gap: 10px;
+  }
+
+  .modal-btn {
+    flex: 1;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid var(--border2);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .modal-btn.confirm {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .modal-btn.confirm:hover { background: var(--accent2); }
+
+  .modal-btn.deny {
+    background: transparent;
+    color: var(--text2);
+  }
+
+  .modal-btn.deny:hover { border-color: var(--red); color: var(--red); }
+
+  /* ─── Progress bar ─── */
+  .progress-bar-wrap {
+    display: none;
+    margin-bottom: 16px;
+  }
+
+  .progress-bar-wrap.visible { display: block; }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ─── Complete state ─── */
+  .complete-banner {
+    display: none;
+    padding: 20px 24px;
+    background: rgba(34,211,164,0.05);
+    border: 1px solid rgba(34,211,164,0.3);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .complete-banner.visible { display: flex; align-items: center; gap: 16px; }
+
+  .complete-icon { font-size: 28px; }
+
+  .complete-title {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--green);
+  }
+
+  .complete-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* ─── Loading spinner ─── */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: rotate 0.8s linear infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes rotate {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 640px) {
+    .input-row { flex-direction: column; }
+    .os-selector { justify-content: center; }
+    .url-input { height: 48px; }
+    .analyze-btn { height: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-text">Auto-Installer</div>
+        <div class="logo-sub">Install anything, automatically</div>
+      </div>
+    </div>
+    <div class="header-status" id="headerStatus">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Agent non connecté</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- Input Panel -->
+    <div class="input-panel">
+      <div class="panel-label">Dépôt à installer</div>
+      <div class="input-row">
+        <div class="url-input-wrap">
+          <input
+            type="text"
+            id="urlInput"
+            class="url-input"
+            placeholder="https://github.com/owner/repo  ou  https://huggingface.co/..."
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <span class="platform-badge" id="platformBadge"></span>
+        </div>
+        <div class="os-selector">
+          <button class="os-btn active" data-os="linux" onclick="selectOs(this)">
+            <span class="os-icon">🐧</span>
+            <span>Linux</span>
+          </button>
+          <button class="os-btn" data-os="macos" onclick="selectOs(this)">
+            <span class="os-icon">🍎</span>
+            <span>macOS</span>
+          </button>
+          <button class="os-btn" data-os="windows" onclick="selectOs(this)">
+            <span class="os-icon">🪟</span>
+            <span>Windows</span>
+          </button>
+        </div>
+        <button class="analyze-btn" id="analyzeBtn" onclick="analyzeRepo()">
+          Analyser →
+        </button>
+      </div>
+    </div>
+
+    <!-- Agent Setup Panel -->
+    <div class="agent-panel" id="agentPanel">
+      <div class="panel-label">Configuration de l'agent local</div>
+      <div class="agent-instructions">
+        <div class="instruction-step">
+          <div class="instr-num">1</div>
+          <div class="instr-content">
+            <div class="instr-title">Installe l'agent Python sur ta machine</div>
+            <div class="code-block" onclick="copyCode(this, 'pip install websockets\nwget https://raw.githubusercontent.com/auto-installer/main/agent/agent.py')">
+              pip install websockets
+              <span class="copy-hint">cliquer pour copier</span>
+            </div>
+          </div>
+        </div>
+        <div class="instruction-step">
+          <div class="instr-num">2</div>
+          <div class="instr-content">
+            <div class="instr-title">Lance l'agent avec ta session ID unique</div>
+            <div class="code-block" id="agentCommand" onclick="copyCode(this)">
+              python agent.py --server http://localhost:8000 --session <span id="sessionIdDisplay">...</span>
+              <span class="copy-hint">cliquer pour copier</span>
+            </div>
+          </div>
+        </div>
+        <div class="instruction-step">
+          <div class="instr-num">3</div>
+          <div class="instr-content">
+            <div class="instr-title">Ta session ID</div>
+            <div class="session-display" id="sessionFull">Génération...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Repo Info Card -->
+    <div class="repo-card" id="repoCard">
+      <div class="repo-header">
+        <div>
+          <div class="repo-name" id="repoName">—</div>
+          <div class="repo-desc" id="repoDesc">—</div>
+        </div>
+        <div class="repo-meta" id="repoMeta"></div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-bar-wrap" id="progressWrap">
+      <div class="progress-info">
+        <span id="progressText">En cours...</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- Complete Banner -->
+    <div class="complete-banner" id="completeBanner">
+      <div class="complete-icon">🎉</div>
+      <div>
+        <div class="complete-title">Installation terminée avec succès</div>
+        <div class="complete-sub" id="completeSubText">Le projet est prêt à l'utilisation.</div>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar" id="actionBar">
+      <button class="btn-install" id="installBtn" onclick="startInstallation()" disabled>
+        <span id="installBtnContent">⏳ En attente de l'agent...</span>
+      </button>
+      <button class="btn-reset" onclick="resetAll()">Recommencer</button>
+    </div>
+
+    <!-- Steps Panel -->
+    <div class="steps-panel" id="stepsPanel">
+      <div class="steps-header">
+        <span class="steps-title">Plan d'installation</span>
+        <span class="steps-count" id="stepsCount"></span>
+      </div>
+      <div class="steps-list" id="stepsList"></div>
+    </div>
+
+    <!-- Terminal -->
+    <div class="terminal-panel" id="terminalPanel">
+      <div class="terminal-header">
+        <div class="terminal-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <span class="terminal-title">output — agent local</span>
+        <div class="terminal-actions">
+          <button class="term-btn" onclick="clearTerminal()">Effacer</button>
+          <button class="term-btn" onclick="scrollTerminalToBottom()">↓ Bas</button>
+        </div>
+      </div>
+      <div class="terminal-body" id="terminal">
+        <span class="term-line info">// Auto-Installer v1.0 — En attente...</span>
+        <span class="term-cursor"></span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <div class="modal-title">⚠️ <span id="modalTitle">Confirmation requise</span></div>
+    <div class="modal-desc" id="modalDesc">Cette étape nécessite des droits administrateur.</div>
+    <div class="modal-command" id="modalCommand"></div>
+    <div class="modal-btns">
+      <button class="modal-btn deny" onclick="respondConfirm(false)">Ignorer cette étape</button>
+      <button class="modal-btn confirm" onclick="respondConfirm(true)">Autoriser & continuer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Critical Error Modal -->
+<div class="modal-overlay" id="errorModal">
+  <div class="modal">
+    <div class="modal-title">❌ <span id="errorModalTitle">Erreur critique</span></div>
+    <div class="modal-desc" id="errorModalDesc">Une étape critique a échoué.</div>
+    <div class="modal-btns">
+      <button class="modal-btn deny" onclick="respondContinue(false)">Annuler l'installation</button>
+      <button class="modal-btn confirm" onclick="respondContinue(true)">Continuer quand même</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+
+const SERVER_URL = window.location.hostname === 'localhost' 
+  ? 'http://localhost:8000'
+  : window.location.origin;
+
+let sessionId = generateSessionId();
+let selectedOs = 'linux';
+let analysisResult = null;
+let ws = null;
+let agentConnected = false;
+let installPlan = [];
+let totalSteps = 0;
+let completedSteps = 0;
+let currentStepId = null;
+let pendingConfirmStepId = null;
+let pendingContinueStepId = null;
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+
+function generateSessionId() {
+  return 'si-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now().toString(36);
+}
+
+function init() {
+  document.getElementById('sessionIdDisplay').textContent = sessionId.substr(0, 12) + '...';
+  document.getElementById('sessionFull').textContent = sessionId;
+  updateAgentCommand();
+  connectWebSocket();
+  
+  document.getElementById('urlInput').addEventListener('input', onUrlInput);
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') analyzeRepo();
+  });
+}
+
+function updateAgentCommand() {
+  const cmd = `python agent.py --server ${SERVER_URL} --session ${sessionId}`;
+  document.getElementById('agentCommand').innerHTML = 
+    `${cmd} <span class="copy-hint">cliquer pour copier</span>`;
+}
+
+// ─── WebSocket ────────────────────────────────────────────────────────────────
+
+function connectWebSocket() {
+  const wsUrl = SERVER_URL.replace('https://', 'wss://').replace('http://', 'ws://');
+  
+  try {
+    ws = new WebSocket(`${wsUrl}/ws/browser/${sessionId}`);
+    
+    ws.onopen = () => {
+      termLog('WebSocket browser connecté', 'info');
+      checkAgentStatus();
+    };
+    
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        handleServerMessage(msg);
+      } catch(e) {}
+    };
+    
+    ws.onclose = () => {
+      agentConnected = false;
+      updateAgentStatus(false);
+      setTimeout(connectWebSocket, 3000);
+    };
+    
+    ws.onerror = () => {};
+  } catch(e) {}
+}
+
+function sendToAgent(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(msg));
+  }
+}
+
+async function checkAgentStatus() {
+  try {
+    const r = await fetch(`${SERVER_URL}/api/agent-status/${sessionId}`);
+    const data = await r.json();
+    if (data.connected) {
+      agentConnected = true;
+      updateAgentStatus(true);
+    }
+  } catch(e) {}
+  
+  // Poll every 2s
+  setTimeout(checkAgentStatus, 2000);
+}
+
+function updateAgentStatus(connected) {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  
+  if (connected) {
+    dot.className = 'status-dot connected';
+    text.textContent = 'Agent connecté';
+    
+    // Enable install button if plan is ready
+    if (analysisResult) {
+      const btn = document.getElementById('installBtn');
+      btn.disabled = false;
+      document.getElementById('installBtnContent').innerHTML = '⚡ Lancer l\'installation';
+    }
+  } else {
+    dot.className = 'status-dot waiting';
+    text.textContent = 'Agent non connecté';
+    
+    const btn = document.getElementById('installBtn');
+    btn.disabled = true;
+    if (analysisResult) {
+      document.getElementById('installBtnContent').innerHTML = '⏳ En attente de l\'agent...';
+    }
+  }
+}
+
+// ─── Message Handler ──────────────────────────────────────────────────────────
+
+function handleServerMessage(msg) {
+  switch(msg.type) {
+    case 'agent_ready':
+      agentConnected = true;
+      updateAgentStatus(true);
+      termLog('Agent local connecté — ' + msg.os, 'success');
+      break;
+    
+    case 'log':
+      termLog(msg.text, msg.level || 'info', msg.step_id);
+      break;
+    
+    case 'output':
+      termLog(msg.text, 'output');
+      break;
+    
+    case 'step_status':
+      updateStepStatus(msg.step_id, msg.status, msg.message);
+      break;
+    
+    case 'plan_started':
+      totalSteps = msg.total_steps;
+      completedSteps = 0;
+      document.getElementById('progressWrap').classList.add('visible');
+      updateProgress();
+      break;
+    
+    case 'confirm_required':
+      pendingConfirmStepId = msg.step_id;
+      showConfirmModal(msg.title, msg.reason, msg.command);
+      break;
+    
+    case 'critical_error':
+      pendingContinueStepId = msg.step_id;
+      showErrorModal(msg.title);
+      break;
+    
+    case 'installation_complete':
+      onInstallComplete();
+      break;
+    
+    case 'installation_aborted':
+      termLog('Installation annulée.', 'error');
+      document.getElementById('installBtnContent').innerHTML = '⚡ Relancer';
+      document.getElementById('installBtn').disabled = false;
+      break;
+  }
+}
+
+// ─── URL Input ────────────────────────────────────────────────────────────────
+
+function onUrlInput(e) {
+  const url = e.target.value.trim();
+  const badge = document.getElementById('platformBadge');
+  
+  if (url.includes('github.com')) {
+    badge.textContent = 'GitHub';
+    badge.classList.add('show');
+  } else if (url.includes('gitlab.com')) {
+    badge.textContent = 'GitLab';
+    badge.classList.add('show');
+  } else if (url.includes('huggingface.co')) {
+    badge.textContent = 'Hugging Face';
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+function selectOs(btn) {
+  document.querySelectorAll('.os-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedOs = btn.dataset.os;
+}
+
+// ─── Analyze ──────────────────────────────────────────────────────────────────
+
+async function analyzeRepo() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+  
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analyse...';
+  
+  termLog('Analyse du dépôt: ' + url, 'info');
+  
+  try {
+    const response = await fetch(`${SERVER_URL}/api/analyze`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ url, os_type: selectedOs })
+    });
+    
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || 'Erreur serveur');
+    }
+    
+    analysisResult = await response.json();
+    installPlan = analysisResult.steps;
+    
+    showAnalysisResult(analysisResult);
+    
+  } catch(e) {
+    termLog('Erreur: ' + e.message, 'error');
+    alert('Erreur lors de l\'analyse: ' + e.message);
+  }
+  
+  btn.disabled = false;
+  btn.innerHTML = 'Analyser →';
+}
+
+function showAnalysisResult(result) {
+  const { parsed, stack, steps, repo_info } = result;
+  
+  // Show repo card
+  document.getElementById('repoName').textContent = repo_info.name || parsed.repo;
+  document.getElementById('repoDesc').textContent = repo_info.description || 'Aucune description disponible';
+  
+  const meta = document.getElementById('repoMeta');
+  meta.innerHTML = '';
+  
+  if (stack.language) {
+    meta.innerHTML += `<span class="tag lang">${stack.language}</span>`;
+  }
+  meta.innerHTML += `<span class="tag platform">${parsed.platform}</span>`;
+  if (repo_info.stars) {
+    meta.innerHTML += `<span class="tag stars">⭐ ${repo_info.stars.toLocaleString()}</span>`;
+  }
+  stack.frameworks.forEach(fw => {
+    meta.innerHTML += `<span class="tag framework">${fw}</span>`;
+  });
+  if (stack.has_docker) meta.innerHTML += `<span class="tag">Docker</span>`;
+  if (stack.has_conda) meta.innerHTML += `<span class="tag">Conda</span>`;
+  
+  document.getElementById('repoCard').classList.add('visible');
+  
+  // Show steps
+  renderSteps(steps);
+  document.getElementById('stepsPanel').classList.add('visible');
+  document.getElementById('stepsCount').textContent = steps.length + ' étapes';
+  
+  // Show agent panel & action bar
+  document.getElementById('agentPanel').classList.add('visible');
+  document.getElementById('actionBar').classList.add('visible');
+  document.getElementById('terminalPanel').classList.add('visible');
+  
+  updateAgentStatus(agentConnected);
+  
+  termLog(`Analyse terminée — ${steps.length} étapes détectées`, 'success');
+  termLog(`Stack: ${stack.language || 'inconnu'} | Package manager: ${stack.package_manager || 'aucun'}`, 'info');
+}
+
+function renderSteps(steps) {
+  const list = document.getElementById('stepsList');
+  list.innerHTML = '';
+  
+  const icons = {
+    check: '🔍',
+    system: '⚙️',
+    git: '📦',
+    env: '🐍',
+    dependencies: '📚',
+    build: '🔨',
+    script: '📜',
+    verify: '✅',
+  };
+  
+  steps.forEach((step, i) => {
+    const div = document.createElement('div');
+    div.className = 'step-item';
+    div.id = `step-${step.id}`;
+    div.innerHTML = `
+      <div class="step-icon">${icons[step.type] || '▸'}</div>
+      <div class="step-info">
+        <div class="step-name">${step.title}</div>
+        <div class="step-status-text" id="step-status-${step.id}">En attente</div>
+      </div>
+      <span class="step-type-badge">${step.type}</span>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// ─── Installation ─────────────────────────────────────────────────────────────
+
+function startInstallation() {
+  if (!agentConnected) {
+    alert('L\'agent local n\'est pas connecté. Lance l\'agent sur ta machine d\'abord.');
+    return;
+  }
+  
+  const btn = document.getElementById('installBtn');
+  btn.disabled = true;
+  document.getElementById('installBtnContent').innerHTML = '<span class="spinner"></span> Installation en cours...';
+  
+  termLog('═══════════════════════════════════', 'info');
+  termLog('Démarrage de l\'installation', 'step');
+  
+  sendToAgent({
+    type: 'start_installation',
+    plan: {
+      steps: installPlan,
+      os_type: selectedOs
+    }
+  });
+}
+
+// ─── UI Updates ───────────────────────────────────────────────────────────────
+
+function updateStepStatus(stepId, status, message) {
+  const item = document.getElementById(`step-${stepId}`);
+  const statusEl = document.getElementById(`step-status-${stepId}`);
+  
+  if (!item) return;
+  
+  item.className = 'step-item ' + status;
+  
+  const labels = {
+    running: '⟳ En cours...',
+    done: '✓ Terminé',
+    error: `✗ Erreur${message ? ' — ' + message : ''}`,
+    skipped: '— Ignoré'
+  };
+  
+  if (statusEl) statusEl.textContent = labels[status] || status;
+  
+  if (status === 'done') {
+    completedSteps++;
+    updateProgress();
+  }
+  
+  // Scroll step into view
+  if (status === 'running') {
+    item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function updateProgress() {
+  const pct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressText').textContent = 
+    `${completedSteps} / ${totalSteps} étapes complètes`;
+}
+
+function onInstallComplete() {
+  completedSteps = totalSteps;
+  updateProgress();
+  
+  document.getElementById('completeBanner').classList.add('visible');
+  document.getElementById('installBtnContent').innerHTML = '✓ Installation terminée';
+  
+  termLog('═══════════════════════════════════', 'success');
+  termLog('🎉 Installation terminée avec succès !', 'success');
+}
+
+// ─── Terminal ─────────────────────────────────────────────────────────────────
+
+function termLog(text, level = 'info') {
+  const term = document.getElementById('terminal');
+  
+  // Remove cursor if present
+  const cursor = term.querySelector('.term-cursor');
+  if (cursor) cursor.remove();
+  
+  const line = document.createElement('span');
+  line.className = `term-line ${level}`;
+  
+  const prefix = {
+    cmd: '❯ ',
+    step: '▶ ',
+    success: '✓ ',
+    error: '✗ ',
+    warn: '⚠ ',
+    info: '  ',
+    output: '  ',
+  }[level] || '  ';
+  
+  line.textContent = prefix + text;
+  term.appendChild(line);
+  
+  // Re-add cursor
+  const cur = document.createElement('span');
+  cur.className = 'term-cursor';
+  term.appendChild(cur);
+  
+  // Auto-scroll
+  term.scrollTop = term.scrollHeight;
+}
+
+function clearTerminal() {
+  const term = document.getElementById('terminal');
+  term.innerHTML = '<span class="term-cursor"></span>';
+}
+
+function scrollTerminalToBottom() {
+  const term = document.getElementById('terminal');
+  term.scrollTop = term.scrollHeight;
+}
+
+// ─── Modals ───────────────────────────────────────────────────────────────────
+
+function showConfirmModal(title, reason, command) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalDesc').textContent = reason;
+  document.getElementById('modalCommand').textContent = command;
+  document.getElementById('confirmModal').classList.add('visible');
+}
+
+function respondConfirm(confirmed) {
+  document.getElementById('confirmModal').classList.remove('visible');
+  sendToAgent({
+    type: 'confirm_response',
+    step_id: pendingConfirmStepId,
+    confirmed
+  });
+  pendingConfirmStepId = null;
+}
+
+function showErrorModal(title) {
+  document.getElementById('errorModalTitle').textContent = title;
+  document.getElementById('errorModalDesc').textContent = 
+    'Cette étape était critique. Continuer peut causer des problèmes.';
+  document.getElementById('errorModal').classList.add('visible');
+}
+
+function respondContinue(cont) {
+  document.getElementById('errorModal').classList.remove('visible');
+  sendToAgent({
+    type: 'continue_response',
+    step_id: pendingContinueStepId,
+    continue: cont
+  });
+  pendingContinueStepId = null;
+}
+
+// ─── Misc ─────────────────────────────────────────────────────────────────────
+
+function copyCode(el, text) {
+  const toCopy = text || el.textContent.replace('cliquer pour copier', '').trim();
+  navigator.clipboard.writeText(toCopy).then(() => {
+    const hint = el.querySelector('.copy-hint');
+    if (hint) {
+      hint.textContent = '✓ copié !';
+      setTimeout(() => { hint.textContent = 'cliquer pour copier'; }, 2000);
+    }
+  });
+}
+
+function resetAll() {
+  analysisResult = null;
+  installPlan = [];
+  totalSteps = 0;
+  completedSteps = 0;
+  
+  document.getElementById('urlInput').value = '';
+  document.getElementById('platformBadge').classList.remove('show');
+  document.getElementById('repoCard').classList.remove('visible');
+  document.getElementById('stepsPanel').classList.remove('visible');
+  document.getElementById('terminalPanel').classList.remove('visible');
+  document.getElementById('actionBar').classList.remove('visible');
+  document.getElementById('agentPanel').classList.remove('visible');
+  document.getElementById('progressWrap').classList.remove('visible');
+  document.getElementById('completeBanner').classList.remove('visible');
+  document.getElementById('stepsList').innerHTML = '';
+  
+  const btn = document.getElementById('installBtn');
+  btn.disabled = true;
+  document.getElementById('installBtnContent').innerHTML = '⏳ En attente de l\'agent...';
+  
+  clearTerminal();
+  termLog('Session réinitialisée', 'info');
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
